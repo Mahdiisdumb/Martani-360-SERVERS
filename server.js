@@ -172,7 +172,7 @@ async function updateDiscord() {
     const snapshot = statusSnapshot();
     const lines = snapshot.rooms.slice(0, 15).map(r => `• **${r.code || r.id.slice(0, 8)}** · ${r.queue} · ${r.players}/${r.maxPlayers}`);
     const dashboard = process.env.PUBLIC_URL || '';
-    const content = `**MartaniMultiplayer live status**\nPlayers online: **${snapshot.onlinePlayers}**\nActive rooms: **${snapshot.activeRooms}**\n${lines.length ? lines.join('\n') : 'No active rooms right now.'}${dashboard ? `\n\n[Live dashboard](${dashboard})` : ''}`;
+    const content = `**Martani 360 live status**\nPlayers online: **${snapshot.onlinePlayers}**\nActive rooms: **${snapshot.activeRooms}**\n${lines.length ? lines.join('\n') : 'No active rooms right now.'}${dashboard ? `\n\n[Live dashboard](${dashboard})` : ''}`;
     const webhook = process.env.DISCORD_WEBHOOK_URL.replace(/\/$/, '');
     const url = discordMessageId ? `${webhook}/messages/${discordMessageId}` : `${webhook}?wait=true`;
     const response = await fetch(url, { method: discordMessageId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content: content.slice(0, 1900), allowed_mentions: { parse: [] } }) });
@@ -182,4 +182,4 @@ async function updateDiscord() {
   finally { discordBusy = false; }
 }
 setInterval(() => { cleanupRooms(); updateDiscord(); }, 60000).unref();
-server.listen(PORT, '0.0.0.0', () => { console.log(`MartaniMultiplayer Railway relay listening on ${PORT}`); changed(); });
+server.listen(PORT, '0.0.0.0', () => { console.log(`Martani 360 Railway relay listening on ${PORT}`); changed(); });
