@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MartaniMultiplayer | Live Rooms</title>
+<style>
+:root{color-scheme:dark;--bg:#101018;--panel:#191923;--line:#2d2d3c;--accent:#716fee;--muted:#a4a4b8;--green:#62d69a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#22213c 0,#101018 55%);color:#f4f3ff;font:15px/1.5 system-ui,Segoe UI,sans-serif;min-height:100vh}
+main{max-width:980px;margin:0 auto;padding:48px 22px}.top{display:flex;justify-content:space-between;gap:20px;align-items:center;flex-wrap:wrap}.eyebrow{color:#aaa8ff;text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:800}h1{font-size:clamp(32px,6vw,54px);line-height:1.05;margin:8px 0}p{color:var(--muted)}.live{display:inline-flex;align-items:center;gap:8px;color:var(--green);font-weight:700;font-size:13px}.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 14px var(--green)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:34px 0}.card,.room{background:linear-gradient(145deg,#1d1d2a,#171720);border:1px solid var(--line);border-radius:16px;padding:20px}.number{font-size:36px;font-weight:800;letter-spacing:-.04em}.label{color:var(--muted);font-size:13px}.section{display:flex;align-items:center;justify-content:space-between;margin:26px 0 12px}h2{font-size:18px;margin:0}.rooms{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.room{padding:17px}.roomtop{display:flex;justify-content:space-between;gap:12px;align-items:center}.roomname{font-weight:750;font-size:17px}.pill{font-size:11px;color:#c6c5ff;background:#716fee22;border:1px solid #716fee66;border-radius:999px;padding:4px 9px}.roommeta{font-size:13px;color:var(--muted);margin-top:10px}.empty{padding:32px;text-align:center;border:1px dashed #424253;border-radius:16px;color:var(--muted)}footer{margin-top:34px;color:#77778b;font-size:12px}.refresh{font-size:12px;color:var(--muted)}@media(max-width:580px){.stats{grid-template-columns:1fr}.number{font-size:30px}main{padding-top:30px}}
+</style>
+</head>
+<body><main>
+<div class="top"><div><div class="eyebrow">Mahdi Studios · Multiplayer</div><h1>MartaniMultiplayer</h1><p>Live player count and currently hosted rooms.</p></div><div class="live"><span class="dot"></span> LIVE STATUS</div></div>
+<div class="stats"><div class="card"><div class="number" id="players">0</div><div class="label">Players online</div></div><div class="card"><div class="number" id="roomCount">0</div><div class="label">Active rooms</div></div><div class="card"><div class="number" id="capacity">0</div><div class="label">Available slots</div></div></div>
+<div class="section"><h2>Active rooms</h2><span class="refresh" id="updated">Connecting…</span></div>
+<div class="rooms" id="rooms"><div class="empty">Looking for active rooms…</div></div>
+<footer>Room hosts run the actual game sessions. This Railway service only handles room discovery and forwards network packets. If a host disconnects, their room closes.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function refresh(){try{const response=await fetch('/api/status',{cache:'no-store'});if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();$('players').textContent=data.onlinePlayers;$('roomCount').textContent=data.activeRooms;$('capacity').textContent=data.rooms.reduce((n,r)=>n+Math.max(0,r.maxPlayers-r.players),0);$('updated').textContent='Updated '+new Date(data.updatedAt).toLocaleTimeString();$('rooms').innerHTML=data.rooms.length?data.rooms.map(r=>`<article class="room"><div class="roomtop"><div class="roomname">Room ${safe(r.code||r.id.slice(0,8))}</div><span class="pill">${safe(r.queue)}</span></div><div class="roommeta">${r.players} / ${r.maxPlayers} players · Version ${safe(r.version||'default')}</div></article>`).join(''):'<div class="empty">No active rooms right now. Be the first to host one.</div>';}catch(e){$('updated').textContent='Status unavailable';}}
+refresh();setInterval(refresh,5000);
+</script></body></html>

@@ -1,0 +1,12 @@
+{
+  "name": "martanimultiplayer-railway-relay",
+  "version": "2.0.0",
+  "private": true,
+  "description": "MartaniMultiplayer room discovery, WebSocket packet relay, live dashboard and Discord status webhook.",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
