@@ -5,7 +5,7 @@ const { URL } = require('url');
 const WebSocket = require('ws');
 
 const PORT = Number(process.env.PORT || 3000);
-const MAX_PACKET_BYTES = 65536;
+const MAX_PACKET_BYTES = 131072;
 const rooms = new Map();
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
@@ -58,6 +58,7 @@ wss.on('connection', (ws, req, url) => {
     rooms.set(roomId, room);
     ws.room = room; ws.role = 'host'; ws.playerId = 'host';
     ws.send(JSON.stringify({ type: 'welcome', id: 'host', roomId }));
+    attachMessageHandler(ws, room, 'host');
     changed();
     return;
   }
@@ -77,6 +78,12 @@ wss.on('connection', (ws, req, url) => {
   broadcastCount(room);
   changed();
 
+  attachMessageHandler(ws, room, playerId);
+});
+
+// Both the host and clients need a message handler. Previously only clients got one, so
+// everything the host sent (its pose/profile, rebroadcasts of other players, ownership) was dropped.
+function attachMessageHandler(ws, room, playerId) {
   ws.on('message', raw => {
     if (!ws.room || ws.room !== room) return;
     let packet;
@@ -89,12 +96,14 @@ wss.on('connection', (ws, req, url) => {
       if (packet.type === 'pose') room.poses.set(playerId, packet);
       safeSend(room.host, packet); // clients send to host only; host decides what to rebroadcast
     } else {
-      if (packet.type === 'profile') room.profiles.set('host', packet);
-      if (packet.type === 'pose') room.poses.set('host', packet);
+      // The host rebroadcasts other players' packets, so cache by the packet's own id.
+      const id = typeof packet.id === 'string' && packet.id ? packet.id : 'host';
+      if (packet.type === 'profile') room.profiles.set(id, packet);
+      if (packet.type === 'pose') room.poses.set(id, packet);
       for (const client of room.clients.values()) safeSend(client, packet);
     }
   });
-});
+}
 
 wss.on('close', () => {});
 
