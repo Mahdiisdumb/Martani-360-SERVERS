@@ -4,6 +4,10 @@ const path = require('path');
 const { URL } = require('url');
 const WebSocket = require('ws');
 
+// A single bad socket must never take the whole relay (and every room) down.
+process.on('uncaughtException', err => console.error('uncaughtException:', err && err.message));
+process.on('unhandledRejection', err => console.error('unhandledRejection:', err && err.message));
+
 const PORT = Number(process.env.PORT || 3000);
 const MAX_PACKET_BYTES = 131072;
 const rooms = new Map();
@@ -27,6 +31,7 @@ const server = http.createServer((req, res) => {
 });
 const wss = new WebSocket.Server({ noServer: true, maxPayload: MAX_PACKET_BYTES });
 server.on('upgrade', (req, socket, head) => {
+  socket.on('error', () => {});
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   if (url.pathname !== '/game') { socket.destroy(); return; }
   wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req, url));
@@ -85,6 +90,7 @@ wss.on('connection', (ws, req, url) => {
 // everything the host sent (its pose/profile, rebroadcasts of other players, ownership) was dropped.
 function attachMessageHandler(ws, room, playerId) {
   ws.on('message', raw => {
+    ws.missed = 0;
     if (!ws.room || ws.room !== room) return;
     let packet;
     try { packet = JSON.parse(raw.toString()); } catch { return; }
@@ -108,17 +114,21 @@ function attachMessageHandler(ws, room, playerId) {
 wss.on('close', () => {});
 
 // Detect suspended or vanished clients/hosts so abandoned rooms disappear.
+// Drop a socket only after 3 missed pings (~75s) and treat any traffic as proof of life,
+// so a client whose main thread hitches (scene load, unfocused editor) isn't kicked.
 const pingTimer = setInterval(() => {
   for (const ws of wss.clients) {
-    if (ws.isAlive === false) { ws.terminate(); continue; }
-    ws.isAlive = false;
+    if ((ws.missed || 0) >= 3) { ws.terminate(); continue; }
+    ws.missed = (ws.missed || 0) + 1;
     try { ws.ping(); } catch { ws.terminate(); }
   }
 }, 25000);
 pingTimer.unref();
 wss.on('connection', ws => {
-  ws.isAlive = true;
-  ws.on('pong', () => { ws.isAlive = true; });
+  ws.missed = 0;
+  ws.on('pong', () => { ws.missed = 0; });
+  // Without an 'error' listener ws throws, which used to crash the whole process (e.g. oversized packet).
+  ws.on('error', err => console.warn('socket error:', err && err.message));
 });
 function closeWith(ws, code, reason) { try { ws.close(code, reason); } catch { ws.terminate(); } }
 function safeSend(ws, value) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(typeof value === 'string' ? value : JSON.stringify(value)); }
